@@ -35,7 +35,7 @@ void motion_profile_init(motion_profile_t *axis, const motion_profile_config_t *
 /**
  * @brief Start from a known position, at rest.
  *
- * E.g. an encoder reading. Without it, the first target is taken as is.
+ * Without it, the first target is taken as is.
  */
 void motion_profile_reset(motion_profile_t *axis, int32_t pos_cdeg);
 

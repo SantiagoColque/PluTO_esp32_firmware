@@ -21,8 +21,8 @@ h1{font-size:20px;margin:0 0 2px;letter-spacing:-.01em}
 .row a{color:var(--accent)}
 label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
 .field:first-child label{margin-top:0}
-input,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
-input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);font:inherit}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
 button{width:100%;padding:11px;border:0;border-radius:8px;background:var(--accent);color:#fff;font:inherit;font-weight:600;cursor:pointer;margin-top:18px}
 button:disabled{opacity:.5;cursor:default}
 button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line);font-weight:500;margin-top:8px}
@@ -151,15 +151,6 @@ summary{cursor:pointer;color:var(--muted);font-size:13px;padding:6px 0}
         <div><label for="tilt_us180">Tilt pulse at 180° (µs)</label><input id="tilt_us180" name="tilt_us_at_180" type="number" min="500" max="2500" step="1" required></div>
       </div>
       <div class="hint">The pulse that puts each servo at 0° and the one that puts it at 180°, different and within 500–2500 µs.</div>
-      <div class="pair">
-        <div><label for="pan_enc_zero">Pan encoder zero</label><input id="pan_enc_zero" name="pan_enc_zero" type="number" min="0" max="4095" step="1" required></div>
-        <div><label for="pan_enc_dir">Pan count toward 180°</label><select id="pan_enc_dir" name="pan_enc_dir"><option value="1">Grows</option><option value="-1">Shrinks</option></select></div>
-      </div>
-      <div class="pair">
-        <div><label for="tilt_enc_zero">Tilt encoder zero</label><input id="tilt_enc_zero" name="tilt_enc_zero" type="number" min="0" max="4095" step="1" required></div>
-        <div><label for="tilt_enc_dir">Tilt count toward 180°</label><select id="tilt_enc_dir" name="tilt_enc_dir"><option value="1">Grows</option><option value="-1">Shrinks</option></select></div>
-      </div>
-      <div class="hint">The raw count, 0–4095, each encoder reads with its servo at 0°, and which way it goes from there. Only a build with the encoders uses them.</div>
       <div class="msg" id="calmsg"></div>
       <button type="submit" id="calsave">Save calibration</button>
       <button type="button" class="ghost" id="calreboot">Restart to apply</button>

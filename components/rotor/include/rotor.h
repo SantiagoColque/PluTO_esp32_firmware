@@ -47,8 +47,6 @@ typedef struct {
     pan_tilt_pose_t target; /* its mode is the hysteresis state */
     bool has_pose;
     pan_tilt_pose_t pose; /* last commanded, after the profile; its mode is physical */
-    bool has_measured;
-    pan_tilt_pose_t measured; /* from the encoders */
     rotor_mode_t mode;
     rotor_batch_report_t last_batch;
     uint32_t rejected_total;
@@ -83,13 +81,6 @@ bool rotor_handle_payload(rotor_t *rotor,
  * clock. True when the commanded angles changed.
  */
 bool rotor_tick(rotor_t *rotor, int64_t now_ms, int32_t dt_ms);
-
-/**
- * @brief Hand in the servo angles the encoders read this tick.
- *
- * Telemetry only; valid=false reports meas and err_cdeg as null.
- */
-void rotor_set_measured(rotor_t *rotor, bool valid, int32_t pan_cdeg, int32_t tilt_cdeg);
 
 /**
  * @brief Whether the servo outputs can be released (HU-35).

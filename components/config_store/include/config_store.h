@@ -29,9 +29,9 @@ typedef struct {
     bool provisioned;
 } pluto_config_t;
 
-/* Mount calibration: fields as in pan_tilt.h, servo_pulse.h and encoder_angle.h,
- * as plain ints so this component depends on none of them. Own NVS namespace,
- * so config_store_factory_reset() keeps it. */
+/* Mount calibration: fields as in pan_tilt.h and servo_pulse.h, as plain ints so
+ * this component depends on neither of them. Own NVS namespace, so
+ * config_store_factory_reset() keeps it. */
 typedef struct {
     int32_t az_ref_cdeg;
     int32_t pan_min_cdeg;
@@ -42,10 +42,6 @@ typedef struct {
     int32_t pan_us_at_180;
     int32_t tilt_us_at_0;
     int32_t tilt_us_at_180;
-    int32_t pan_enc_zero;
-    int32_t pan_enc_dir;
-    int32_t tilt_enc_zero;
-    int32_t tilt_enc_dir;
 } pluto_calibration_t;
 
 esp_err_t config_store_init(void);

@@ -34,11 +34,6 @@ common ground. Put a 10 kΩ pull-down from each signal to GND: the pins float fr
 until the firmware starts the servos, which never happens in the setup portal and waits
 for WiFi otherwise, and a floating input can make a powered servo twitch.
 
-The encoders are optional and only read by a build with `PLUTO_ENCODERS` on: one AS5600
-per axis, each on its own I2C bus because the chip's address is fixed. Pan goes to SDA
-GPIO21 / SCL GPIO22 and tilt to SDA GPIO32 / SCL GPIO33 (fixed in `main.c`). Power them
-from 3V3, never 5 V, and add 2.2–4.7 kΩ pull-ups from SDA and SCL to 3V3.
-
 ## Build
 
     git clone https://github.com/SantiagoColque/PluTO_esp32_firmware.git
@@ -150,11 +145,7 @@ The dashboard's **Mount calibration** section edits the calibration stored on th
 
 - **az_ref**, the geographic azimuth the pan faces at 0°, and the usable range of each
   joint, in degrees;
-- each servo's pulse at 0° and at 180°, in µs (500–2500); swap them to reverse a servo;
-- each encoder's zero, the raw count (0–4095) it reads with its servo at 0°, and whether
-  the count grows or shrinks toward 180°. They start at 0 and *grows*. To find the zero,
-  put the servo at 0° and restart: the log prints `pan encoder reading, raw N` on the
-  first good read.
+- each servo's pulse at 0° and at 180°, in µs (500–2500); swap them to reverse a servo.
 
 The board refuses values out of range, so a stored calibration never keeps the servos
 stopped. **Save calibration** stores them; they apply after a restart, which the board
@@ -180,9 +171,8 @@ To watch the board from the server side:
     mosquitto_sub -h <server address> -p 1883 -u pluto -P <password> -t 'device/#' -v
 
 The `coordinates/polar` payload is binary (`coordinates-dto.md`), so it shows up as
-noise. Each `state` document reports the commanded pose and, in a build with the encoders,
-the measured position (`meas`) and its error against the target (`err_cdeg`); otherwise
-both are `null` (`device-state.md`).
+noise. Each `state` document reports the commanded pose: the servos give no feedback, so
+nothing is measured (`device-state.md`).
 
 ## Recovery
 
@@ -206,7 +196,7 @@ later. It works from the setup network too, where it asks for no login.
 
 | Erased | Kept |
 |---|---|
-| WiFi network and password, and the WiFi driver's own copy of them | The mount calibration: `az_ref`, the pan and tilt limits, the servo pulses and the encoders' zero and direction (NVS namespace `pluto_cal`) |
+| WiFi network and password, and the WiFi driver's own copy of them | The mount calibration: `az_ref`, the pan and tilt limits, and the servo pulses (NVS namespace `pluto_cal`) |
 | Broker URI, username and password | The firmware |
 | NTP server and time zone | |
 | Dashboard password, which goes back to the MAC default | |
@@ -225,9 +215,9 @@ menuconfig.
 
 ## Configuration
 
-`idf.py menuconfig` has four PluTO menus: **PluTO Firmware Configuration** (with its
+`idf.py menuconfig` has three PluTO menus: **PluTO Firmware Configuration** (with its
 submenu **Mount calibration (first-boot seed)**), and **Component config > PluTO
-servos**, **> PluTO motion profile** and **> PluTO encoders**. Each option is
+servos** and **> PluTO motion profile**. Each option is
 `CONFIG_<name>` in `sdkconfig`.
 
 - **Seed** options are written to NVS on the first boot of a blank board; after that the
@@ -257,7 +247,7 @@ servos**, **> PluTO motion profile** and **> PluTO encoders**. Each option is
 | `PLUTO_CAL_TILT_MIN_CDEG`, `PLUTO_CAL_TILT_MAX_CDEG` | 0, 18000 | Seed | Usable tilt range, from the horizon ahead to the one behind. |
 | **Component config > PluTO servos** | | | |
 | `PLUTO_SERVO_DS3218_180`, `PLUTO_SERVO_DS3218_270` | 270 | | Only picks the default pulses below in a new `sdkconfig` (500/2500 for 180°); 270 is the safe choice. Once the servos are identified, set the pulses on the dashboard: a board keeps the ones it stored. |
-| `PLUTO_SERVO_PAN_GPIO` | 25 | Build | Pan signal pin; keep 21/22 and 32/33 free for the encoders. |
+| `PLUTO_SERVO_PAN_GPIO` | 25 | Build | Pan signal pin. |
 | `PLUTO_SERVO_TILT_GPIO` | 26 | Build | Tilt signal pin. |
 | `PLUTO_SERVO_PAN_US_AT_0`, `PLUTO_SERVO_PAN_US_AT_180` | 834, 2166 | Seed | Pan pulse (µs) at 0 and 180 degrees; swap them to reverse the servo. |
 | `PLUTO_SERVO_TILT_US_AT_0`, `PLUTO_SERVO_TILT_US_AT_180` | 834, 2166 | Seed | The same for the tilt. |
@@ -265,8 +255,6 @@ servos**, **> PluTO motion profile** and **> PluTO encoders**. Each option is
 | `PLUTO_MOTION_MAX_SPEED_DEG_S` | 60 (1–600) | Build | Top speed of each axis (HU-36). |
 | `PLUTO_MOTION_MAX_ACCEL_DEG_S2` | 120 (1–5000) | Build | Top acceleration and braking of each axis. |
 | `PLUTO_MOTION_REST_AFTER_MS` | 5000 (0–3600000) | Build | Stillness before the servo outputs are released (HU-35); 0 never. |
-| **Component config > PluTO encoders** | | | |
-| `PLUTO_ENCODERS` | off | Build | Read each axis from an AS5600 and report `meas` and `err_cdeg`. |
 
 ## Host tests
 
@@ -285,11 +273,9 @@ lines of this firmware's own log, so a board can be debugged without a serial ca
 - reconnecting within 60 s after a real outage (RNF-06.1);
 - flashing with esptool alone, with the merged image or the three images;
 - everything that moves the mount: the servo output on LEDC, the calibration stored in
-  NVS, and the motion profile with the release at rest;
-- the encoders and the measured position; the chip (AS5600) is not confirmed yet.
+  NVS, and the motion profile with the release at rest.
 
-Not implemented yet: capturing the encoders' zero on the board (it is typed in), and OTA
-updates.
+Not implemented yet: OTA updates.
 
 ## Known limitations
 
