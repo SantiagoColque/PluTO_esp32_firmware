@@ -31,7 +31,7 @@ has a strange-looking bound, the reason is usually a specific RNF (see
    dashboard stays reachable and reconnection keeps going for as long as it takes.
 6. SNTP. A missing clock is a warning, not a reboot — the poller keeps trying.
 7. `start_rotor()`: the stored calibration (an invalid one keeps the servos stopped),
-   the servo driver, the encoders if built in, the rotor state and the rotor task.
+   the servo driver, the rotor state and the rotor task.
 8. `mqtt_manager_init()`, with `coordinates_message_handler` as the data callback.
 
 Once MQTT is up, the device publishes `online` on `device/<device_id>/status` and
@@ -41,12 +41,10 @@ subscribes to `device/<device_id>/coordinates/polar`. From there the pointing pi
   `s_rotor_lock` (decode, validate, load the trajectory) and then publishes the state. It
   never touches the servos. Its own tick can set the very first pose as is (there is no
   position to ramp from), and `rotor_task` sends it on its next tick.
-- `rotor_task` runs every 50 ms with a monotonic `dt_ms` from `esp_timer`. With
-  `CONFIG_PLUTO_ENCODERS` it first reads both encoders, outside the lock, and hands the
-  angles to `rotor_set_measured()`. `rotor_tick()` follows the trajectory through the
-  motion profile, and outside the lock the commanded pose goes to `servo_driver_set()`,
-  or `servo_driver_release()` once `rotor_outputs_resting()` says the axes have rested
-  (HU-35). **This is where the servos are driven.**
+- `rotor_task` runs every 50 ms with a monotonic `dt_ms` from `esp_timer`.
+  `rotor_tick()` follows the trajectory through the motion profile, and outside the lock
+  the commanded pose goes to `servo_driver_set()`, or `servo_driver_release()` once
+  `rotor_outputs_resting()` says the axes have rested (HU-35). **This is where the servos are driven.**
 - The same task publishes the state on `device/<device_id>/state`: every second while
   tracking, every ten at rest, and at once when the mode changes.
 
@@ -61,10 +59,9 @@ Each is a standard IDF component under `components/`, with its public API in
   than copying, because some IDF APIs store the pointer they are handed —
   `esp_sntp_setservername()` does — and a field of a stack-allocated struct would dangle.
   It also keeps the mount's calibration (`pluto_calibration_t`: `az_ref`, the pan and
-  tilt limits, each servo's pulse at 0 and at 180 degrees and each encoder's zero and
-  direction) in a namespace of its own, `pluto_cal`, so that
-  `config_store_factory_reset()`, which erases `pluto_cfg` to re-provision the WiFi,
-  leaves it alone. It stores plain integers and checks nothing: `start_rotor()` checks
+  tilt limits, and each servo's pulse at 0 and at 180 degrees) in a namespace of its
+  own, `pluto_cal`, so that `config_store_factory_reset()`, which erases `pluto_cfg` to
+  re-provision the WiFi, leaves it alone. It stores plain integers and checks nothing: `start_rotor()` checks
   the mount with `pan_tilt_config_valid()` and the driver checks the pulses; if either is
   invalid the servos are not started. `POST /api/calibration` makes the same checks
   before saving.
@@ -114,8 +111,8 @@ The pointing pipeline is split the same way: pure components with host tests
 - **rotor** — the board's side of both contracts: takes payloads, applies the rules that
   need the clock and the mount, follows the trajectory through `motion_profile`, clamps
   the commanded pose to the mount and writes the JSON state, which reports that pose
-  and, when the encoders give one, the measured position and its error against the
-  target (`meas` and `err_cdeg`, `device-state.md` §4). See its header.
+  (`device-state.md` §4: the servos give no feedback, so nothing is measured). See its
+  header.
 - **servo** — the two DS3218 on LEDC: 50 Hz, a 16-bit duty, one channel per servo.
   `servo_pulse` is the pure half: servo angle to pulse width with a two-point
   calibration per servo, which covers trim, scale, direction and the 270-degree version,
@@ -125,13 +122,6 @@ The pointing pipeline is split the same way: pure components with host tests
   `servo_driver_release()` stops the pulses on both channels for HU-35 (duty 0, so no
   pulse is cut short), and the next `servo_driver_set()` resumes them. Not yet checked on
   hardware.
-- **encoder** — one AS5600 per axis, each alone on one of the two I2C controllers because
-  its address is fixed. `encoder_angle` is the pure half: raw count to servo angle with
-  a zero and a direction per axis. `as5600` is the I2C half, on the new `i2c_master`
-  driver only (the legacy `driver/i2c.h` aborts at boot next to it): raw angle and
-  magnet status, with each problem logged once as it appears and clears. Behind
-  `CONFIG_PLUTO_ENCODERS`, off by default; the chip is not confirmed and nothing is
-  checked on hardware.
 
 ## HTTP API
 
@@ -151,7 +141,7 @@ first-time setup there is no password to type yet.
 | `/logs` | GET | the log page (gzipped `logs.html`), linked from the Status card |
 | `/api/logs` | GET | the newest `CONFIG_PLUTO_LOG_RING_LINES` lines from `log_ring`, oldest first |
 | `/api/calibration` | GET | the stored mount calibration, keyed by the fields of `pluto_calibration_t` |
-| `/api/calibration` | POST | replace it: all thirteen fields, whole numbers, checked like at boot; applies at the next restart |
+| `/api/calibration` | POST | replace it: all nine fields, whole numbers, checked like at boot; applies at the next restart |
 
 The dashboard's default password is derived from the MAC: `pluto-xxxxxx`, logged at boot.
 
@@ -189,12 +179,10 @@ boot for development; it must never be enabled in a build that ships.
 Leaving `CONFIG_WIFI_SSID` empty is the intended production flow: the device starts
 unprovisioned and raises the setup portal. Setting it is a development shortcut.
 
-The mount calibration (`az_ref`, the joint limits, each servo's pulses and each encoder's
-zero and direction) follows the same seed rule in its own namespace, `pluto_cal`, which
-the dashboard's factory reset keeps. Once stored, the dashboard edits it
-(`/api/calibration`) and it applies at the next restart. The servo pins and version, the
-motion profile and `CONFIG_PLUTO_ENCODERS` are compile-time; the encoders' I2C pins are
-fixed in `main.c`. Every option is in `README.md`, *Configuration*.
+The mount calibration (`az_ref`, the joint limits and each servo's pulses) follows the
+same seed rule in its own namespace, `pluto_cal`, which the dashboard's factory reset
+keeps. Once stored, the dashboard edits it (`/api/calibration`) and it applies at the
+next restart. The servo pins and version and the motion profile are compile-time. Every option is in `README.md`, *Configuration*.
 
 ## Build and flash
 
@@ -253,17 +241,15 @@ server's encoder, which the decoder's host test must read back. After a change t
 
 Roughly in the order the SRS prioritizes them:
 
-- **Homing / zero calibration** (HU-28). With absolute encoders it is capturing an
-  offset, not searching for one; today each encoder's zero is typed into the dashboard.
-  Missing: capturing it on the board, the MQTT command that triggers it (its topic is to
-  be agreed in the server's contracts) and a dashboard jog to move a servo by hand.
+- **Homing / zero calibration** (HU-28). There are no position sensors (encoders were
+  dropped), so there is nothing to search for: the zero is the stored calibration
+  (`az_ref` and each servo's pulses), typed into the dashboard. Missing: a dashboard jog
+  to move a servo by hand while finding those values, and the MQTT command if the server
+  is to trigger it (its topic is to be agreed in the server's contracts).
 - **Bench tuning of the motion profile**: the speed, acceleration and rest timeout are
   compile-time and shared by both axes, and the rest state cuts both outputs at once.
   Whether the DS3218 holds the tilt under the antenna without pulses, and so which
   outputs may be cut, is still to be measured.
-- **Telemetry of actual position on hardware** (HU-24, HU-29): `meas` and `err_cdeg` are
-  implemented behind `CONFIG_PLUTO_ENCODERS`, but the chip is unconfirmed, the encoders
-  are not mounted and their zero is typed in by hand (homing above).
 - **Elevation threshold** (HU-30): not for the firmware. The server cuts the trajectory
   below `Rotor.min_elevation_deg`; the board only enforces the mount limits.
 - **OTA updates** (HU-32) — the partition table has a single `factory` app slot, so

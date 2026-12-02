@@ -44,8 +44,7 @@ menu "PluTO servos"
             The driver refuses the pins that are unsafe for a servo signal:
             the strapping pins 0, 2, 5, 12 and 15, the flash on 6-11, UART0 on
             1 and 3, and 14, which puts out PWM during boot. 34-39 are inputs
-            only. Keep 21/22 and 32/33 free as well, for the I2C buses of the
-            encoders.
+            only.
 
     config PLUTO_SERVO_TILT_GPIO
         int "Tilt servo signal GPIO"
